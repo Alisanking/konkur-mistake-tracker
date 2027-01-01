@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Konkur Mistake Tracker</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">BUILDING IN SILENCE</p>
+      <h1>Konkur Mistake Tracker</h1>
+      <p class="subtitle">Log the mistake, name the reason, review it before it costs you again.</p>
+    </header>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <section class="flash" aria-live="polite">
+          {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+        </section>
+      {% endif %}
+    {% endwith %}
+
+    <section class="stats" aria-label="Statistics">
+      <article><strong>{{ stats.total }}</strong><span>Total mistakes</span></article>
+      <article><strong>{{ stats.open }}</strong><span>Still open</span></article>
+      <article><strong>{{ stats.due }}</strong><span>Due for review</span></article>
+    </section>
+
+    <section class="grid">
+      <form class="card" method="post" action="{{ url_for('add_mistake') }}">
+        <h2>Add a mistake</h2>
+        <label>Subject
+          <select name="subject" required>
+            {% for subject in subjects %}<option value="{{ subject }}">{{ subject }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Topic
+          <input name="topic" required maxlength="120" placeholder="e.g. Chemical equilibrium">
+        </label>
+        <label>Question or source
+          <textarea name="question" rows="3" placeholder="Test name, question number, or a short summary"></textarea>
+        </label>
+        <label>Why did it happen?
+          <select name="reason" required>
+            {% for reason in reasons %}<option value="{{ reason }}">{{ reason }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Correct idea
+          <textarea name="correct_idea" rows="3" placeholder="The rule or method you should remember next time"></textarea>
+        </label>
+        <label>Review date
+          <input type="date" name="review_date" value="{{ default_review_date }}" required>
+        </label>
+        <button type="submit">Save mistake</button>
+      </form>
+
+      <section class="card">
+        <h2>Patterns</h2>
+        <h3>By subject</h3>
+        {% if stats.by_subject %}
+          <ul class="bars">
+            {% for name, count in stats.by_subject %}<li><span>{{ name }}</span><strong>{{ count }}</strong></li>{% endfor %}
+          </ul>
+        {% else %}<p class="muted">No data yet.</p>{% endif %}
+        <h3>By reason</h3>
+        {% if stats.by_reason %}
+          <ul class="bars">
+            {% for name, count in stats.by_reason %}<li><span>{{ name }}</span><strong>{{ count }}</strong></li>{% endfor %}
+          </ul>
+        {% else %}<p class="muted">Your patterns will appear here.</p>{% endif %}
+        <a class="button secondary" href="{{ url_for('export_csv') }}">Export CSV</a>
+      </section>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Review queue</h2>
+        <form class="filters" method="get">
+          <select name="subject" aria-label="Filter by subject">
+            <option value="">All subjects</option>
+            {% for subject in subjects %}
+              <option value="{{ subject }}" {% if subject == selected_subject %}selected{% endif %}>{{ subject }}</option>
+            {% endfor %}
+          </select>
+          <select name="reason" aria-label="Filter by reason">
+            <option value="">All reasons</option>
+            {% for reason in reasons %}
+              <option value="{{ reason }}" {% if reason == selected_reason %}selected{% endif %}>{{ reason }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit">Filter</button>
+        </form>
+      </div>
+
+      {% if mistakes %}
+        <div class="mistakes">
+          {% for mistake in mistakes %}
+            <article class="mistake {% if mistake.reviewed %}done{% endif %}">
+              <div>
+                <p class="meta">{{ mistake.subject }} · {{ mistake.reason }} · review {{ mistake.review_date }}</p>
+                <h3>{{ mistake.topic }}</h3>
+                {% if mistake.question %}<p>{{ mistake.question }}</p>{% endif %}
+                {% if mistake.correct_idea %}<p class="idea"><strong>Remember:</strong> {{ mistake.correct_idea }}</p>{% endif %}
+              </div>
+              <div class="actions">
+                <form method="post" action="{{ url_for('toggle_reviewed', mistake_id=mistake.id) }}">
+                  <button type="submit">{{ 'Reopen' if mistake.reviewed else 'Mark reviewed' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('delete_mistake', mistake_id=mistake.id) }}">
+                  <button class="danger" type="submit">Delete</button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">Nothing here yet. Add your first mistake from the latest test.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
